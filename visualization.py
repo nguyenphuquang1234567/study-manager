@@ -5,6 +5,7 @@ from matplotlib.figure import Figure
 
 from analysis import GradePredictor, PredictionResult
 
+# Figures are built with Figure() instead of pyplot, so Streamlit reruns do not leak memory.
 FIGSIZE: tuple[float, float] = (8, 4.5)
 BASELINE_COLOR = "#7f8c8d"
 USER_COLOR = "#e67e22"
@@ -95,6 +96,45 @@ def plot_prediction(
     return fig
 
 
+def plot_hours_by_course(hours_by_course: pd.DataFrame) -> Figure:
+    """Bar chart of total study hours per course (StudyTracker.hours_by_course())."""
+    title = "Total study hours by course"
+    if hours_by_course.empty:
+        return _empty_figure(title, "No study sessions logged yet.")
+
+    fig = Figure(figsize=FIGSIZE)
+    ax = fig.add_subplot(111)
+    bars = ax.bar(hours_by_course["course"], hours_by_course["total_hours"], color=MODEL_COLOR, label="Total hours")
+    ax.bar_label(bars, fmt="%.1f", padding=2)
+    ax.set_title(title)
+    ax.set_xlabel("Course")
+    ax.set_ylabel("Hours")
+    ax.margins(y=0.12)
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend()
+    fig.tight_layout()
+    return fig
+
+
+def plot_weekly_hours(weekly: pd.DataFrame, course: str | None = None) -> Figure:
+    """Bar chart of study hours per week (StudyTracker.weekly_hours())."""
+    title = "Study hours per week" + (f" ({course})" if course else "")
+    if weekly.empty:
+        return _empty_figure(title, "No study sessions logged yet.")
+
+    fig = Figure(figsize=FIGSIZE)
+    ax = fig.add_subplot(111)
+    ax.bar(weekly["week_ending"], weekly["hours"], width=5, color=MODEL_COLOR, label="Hours")
+    ax.set_title(title)
+    ax.set_xlabel("Week ending (Sunday)")
+    ax.set_ylabel("Hours")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend()
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    return fig
+
+
 def plot_grade_history(grades: pd.DataFrame) -> Figure:
     """Scores over time, one line per course (StudyTracker.grades)."""
     title = "Grade history"
@@ -115,4 +155,3 @@ def plot_grade_history(grades: pd.DataFrame) -> Figure:
     fig.autofmt_xdate()
     fig.tight_layout()
     return fig
-

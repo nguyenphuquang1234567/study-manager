@@ -25,6 +25,8 @@ MODEL_LABELS = {
 st.set_page_config(page_title="Study Manager", page_icon="📚", layout="wide")
 
 
+# --- Helpers ---
+
 @st.cache_resource
 def load_predictor() -> GradePredictor:
     """Fit the Kaggle baseline once per server run (a failed load is not cached)."""
@@ -43,6 +45,19 @@ def show_flash() -> None:
         st.success(message)
     elif kind == "error":
         st.error(message)
+
+
+def fmt(value: float | None, digits: int = 1) -> str:
+    """Format a number for st.metric; None becomes a dash."""
+    return "—" if value is None or pd.isna(value) else f"{value:.{digits}f}"
+
+
+def fmt_p(p_value: float) -> str:
+    """Format a p-value."""
+    if pd.isna(p_value):
+        return "n/a"
+    return "< 0.001" if p_value < 0.001 else f"{p_value:.3f}"
+
 
 def course_input(courses: list[str], key: str) -> str:
     """Pick an existing course or type a new one (a typed name wins)."""
@@ -179,10 +194,10 @@ with tab_grade:
 with tab_stats:
     stats = tracker.summary_stats()
     columns = st.columns(4)
-    columns[0].metric("Total hours", stats["total_hours"])
+    columns[0].metric("Total hours", fmt(stats["total_hours"]))
     columns[1].metric("Sessions", stats["session_count"])
-    columns[2].metric("Avg session (h)", stats["avg_session_hours"], 2)
-    columns[3].metric("Avg score", stats["avg_score"])
+    columns[2].metric("Avg session (h)", fmt(stats["avg_session_hours"], 2))
+    columns[3].metric("Avg score", fmt(stats["avg_score"]))
 
     if stats["hours_score_correlation"] is not None:
         st.caption(f"Correlation between study hours and score: {stats['hours_score_correlation']:.2f}")
@@ -219,7 +234,7 @@ with tab_stats:
 def show_prediction(result: PredictionResult, course: str | None) -> None:
     """Metric, model details, explanation, warnings and chart for one prediction."""
     top = st.columns(2)
-    top[0].metric("Predicted score", result.predicted_score)
+    top[0].metric("Predicted score", fmt(result.predicted_score))
     top[1].metric("Model used", MODEL_LABELS.get(result.model_used, result.model_used))
 
     st.table(pd.DataFrame(
@@ -228,6 +243,7 @@ def show_prediction(result: PredictionResult, course: str | None) -> None:
                 f"{result.slope:+.2f} points per hour",
                 f"{result.intercept:.1f}",
                 f"{result.r_squared:.3f}",
+                fmt_p(result.p_value),
                 str(result.n_points),
             ]
         },
@@ -274,4 +290,3 @@ with tab_predict:
             show_prediction(prediction, chosen_course)
         except InvalidEntryError as exc:
             st.warning(str(exc))
-
