@@ -17,8 +17,8 @@ from visualization import (
 
 ALL_COURSES = "All courses"
 MODEL_LABELS = {
-    "course": "Course model (this course only)",
-    "personal": "Personal model (all your assessments)",
+    "course": "This course",
+    "personal": "All courses",
     "baseline": "Kaggle baseline",
 }
 
@@ -57,6 +57,16 @@ def fmt_p(p_value: float) -> str:
     if pd.isna(p_value):
         return "n/a"
     return "< 0.001" if p_value < 0.001 else f"{p_value:.3f}"
+
+
+def form_key(name: str) -> str:
+    """Key prefix for a form's fields; it changes after each save, which empties the form."""
+    return f"{name}_{st.session_state.get(name + '_saves', 0)}"
+
+
+def reset_form(name: str) -> None:
+    """Empty a form on the next rerun (only after a successful save)."""
+    st.session_state[name + "_saves"] = st.session_state.get(name + "_saves", 0) + 1
 
 
 def course_input(courses: list[str], key: str) -> str:
@@ -122,7 +132,10 @@ with st.sidebar:
             "They are removed from the file the next time you save."
         )
 
-show_flash()
+# A fixed slot for the message; without it, showing one resets the selected tab.
+with st.container():
+    show_flash()
+
 tab_study, tab_grade, tab_stats, tab_predict = st.tabs(
     ["Log Study", "Log Grade", "Statistics", "Prediction"]
 )
@@ -132,11 +145,16 @@ tab_study, tab_grade, tab_stats, tab_predict = st.tabs(
 
 with tab_study:
     st.subheader("Log a study session")
-    with st.form("study_form", clear_on_submit=True):
-        session_date = st.date_input("Date", value=dt.date.today(), max_value=dt.date.today())
-        session_course = course_input(tracker.courses(), "study")
-        session_hours = st.number_input("Hours", min_value=0.25, max_value=24.0, value=1.0, step=0.25)
-        session_note = st.text_input("Note (optional)")
+    study_key = form_key("study")
+    with st.form(f"{study_key}_form"):
+        session_date = st.date_input(
+            "Date", value=dt.date.today(), max_value=dt.date.today(), key=f"{study_key}_date"
+        )
+        session_course = course_input(tracker.courses(), study_key)
+        session_hours = st.number_input(
+            "Hours", min_value=0.25, max_value=24.0, value=1.0, step=0.25, key=f"{study_key}_hours"
+        )
+        session_note = st.text_input("Note (optional)", key=f"{study_key}_note")
         submitted = st.form_submit_button("Save session")
 
     if submitted:
@@ -148,6 +166,7 @@ with tab_study:
             st.error(str(exc))
         else:
             flash("success", f"Saved {session_hours:g} h of {session_course.strip()}.")
+            reset_form("study")
             st.rerun()
 
     st.subheader("Your sessions")
@@ -162,12 +181,17 @@ with tab_study:
 
 with tab_grade:
     st.subheader("Log a grade")
-    with st.form("grade_form", clear_on_submit=True):
-        grade_date = st.date_input("Date", value=dt.date.today(), max_value=dt.date.today(), key="grade_date")
-        grade_course = course_input(tracker.courses(), "grade")
-        grade_type = st.selectbox("Type", ["quiz", "exam"])
-        grade_name = st.text_input("Assessment name")
-        grade_score = st.number_input("Score (0-100)", min_value=0.0, max_value=100.0, value=80.0, step=0.5)
+    grade_key = form_key("grade")
+    with st.form(f"{grade_key}_form"):
+        grade_date = st.date_input(
+            "Date", value=dt.date.today(), max_value=dt.date.today(), key=f"{grade_key}_date"
+        )
+        grade_course = course_input(tracker.courses(), grade_key)
+        grade_type = st.selectbox("Type", ["quiz", "exam"], key=f"{grade_key}_type")
+        grade_name = st.text_input("Assessment name", key=f"{grade_key}_name")
+        grade_score = st.number_input(
+            "Score (0-100)", min_value=0.0, max_value=100.0, value=80.0, step=0.5, key=f"{grade_key}_score"
+        )
         grade_submitted = st.form_submit_button("Save grade")
 
     if grade_submitted:
@@ -179,6 +203,7 @@ with tab_grade:
             st.error(str(exc))
         else:
             flash("success", f"Saved {grade_name.strip()} ({grade_score:g}).")
+            reset_form("grade")
             st.rerun()
 
     st.subheader("Your grades")

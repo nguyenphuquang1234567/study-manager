@@ -19,6 +19,11 @@ def test_fit_line():
     assert model.r_squared == pytest.approx(1)
 
 
+def test_identical_hours_raises():
+    with pytest.raises(InsufficientDataError):
+        GradePredictor.fit([3, 3, 3, 3, 3], [60, 65, 70, 75, 80])
+
+
 def test_too_many_hours():
     result = GradePredictor(BASELINE).predict(30)
     assert result.predicted_score == 100
